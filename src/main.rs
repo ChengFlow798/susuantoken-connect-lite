@@ -24,6 +24,9 @@ use tao::{
 };
 use wry::{http::Request, http::Response, WebContext, WebView, WebViewBuilder};
 
+/// User-facing website (速算通 branding, login, recharge and same-origin API proxy).
+pub const WEBSITE: &str = "https://susuantoken.com";
+/// Model gateway base URL written into Codex / Claude configurations.
 pub const SITE: &str = "https://api.soloapi.cc";
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 const UI_HTML: &str = include_str!("ui.html");
@@ -87,6 +90,10 @@ fn files_for(t: Target) -> Vec<PathBuf> {
     }
 }
 
+fn official_base(u: &str) -> bool {
+    u.starts_with(SITE) || u.starts_with(WEBSITE)
+}
+
 fn configured(t: Target) -> bool {
     match t {
         Target::Codex => std::fs::read_to_string(codex::config_dir().join("config.toml"))
@@ -96,16 +103,16 @@ fn configured(t: Target) -> bool {
                 d["model_provider"].as_str() == Some(codex::PROVIDER_ID)
                     && d["model_providers"][codex::PROVIDER_ID]["base_url"]
                         .as_str()
-                        .is_some_and(|u| u.starts_with(SITE))
+                        .is_some_and(official_base)
             }),
         Target::ClaudeCode => std::fs::read(claude::code_dir().join("settings.json"))
             .ok()
             .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
-            .is_some_and(|v| v["env"]["ANTHROPIC_BASE_URL"].as_str() == Some(SITE)),
+            .is_some_and(|v| v["env"]["ANTHROPIC_BASE_URL"].as_str().is_some_and(official_base)),
         Target::ClaudeDesktop => std::fs::read(claude::desktop_paths().profile)
             .ok()
             .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
-            .is_some_and(|v| v["inferenceGatewayBaseUrl"].as_str() == Some(SITE)),
+            .is_some_and(|v| v["inferenceGatewayBaseUrl"].as_str().is_some_and(official_base)),
     }
 }
 
@@ -296,7 +303,7 @@ fn handle_main_ipc(body: &str, state: &State, proxy: &EventLoopProxy<UserEvent>,
             let path = args["path"].as_str().unwrap_or("/");
             let path = if path.starts_with('/') { path } else { "/" };
             state.lock().unwrap().login_window_open = path == "/login";
-            let _ = proxy.send_event(UserEvent::ShowSite(format!("{SITE}{path}")));
+            let _ = proxy.send_event(UserEvent::ShowSite(format!("{WEBSITE}{path}")));
             send(Ok(json!({})));
         }
         "open_url" => {
@@ -335,9 +342,9 @@ fn handle_main_ipc(body: &str, state: &State, proxy: &EventLoopProxy<UserEvent>,
 }
 
 fn handle_site_ipc(req: &Request<String>, state: &State, proxy: &EventLoopProxy<UserEvent>) {
-    // Only the official origin may talk to the native side.
+    // Only the official website origin may talk to the native side.
     let uri = req.uri().to_string();
-    if !(uri == SITE || uri.starts_with(&format!("{SITE}/"))) {
+    if !(uri == WEBSITE || uri.starts_with(&format!("{WEBSITE}/"))) {
         return;
     }
     let Ok(msg) = serde_json::from_str::<Value>(req.body()) else { return };
@@ -437,7 +444,7 @@ fn main() {
 
     let (p2, s2) = (proxy.clone(), state.clone());
     let site_view = WebViewBuilder::new_with_web_context(&mut context)
-        .with_url(format!("{SITE}/dashboard"))
+        .with_url(format!("{WEBSITE}/dashboard"))
         .with_initialization_script(SITE_BRIDGE)
         .with_ipc_handler(move |req: Request<String>| handle_site_ipc(&req, &s2, &p2))
         .with_new_window_req_handler(|url, _features| {

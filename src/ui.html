@@ -285,7 +285,7 @@ async function configure() {
 
     i = 1; step(1, 'run', '测试线路（' + pick.model + '）');
     const t = await site('test', { key: prep.key, model: pick.model, protocol: target === 'codex' ? 'responses' : 'messages' });
-    step(1, 'done', '线路正常（' + pick.model + '，' + (t.ms / 1000).toFixed(1) + ' 秒）');
+    step(1, 'done', t.warning || ('线路正常（' + pick.model + '，' + (t.ms / 1000).toFixed(1) + ' 秒）'));
 
     i = 2; step(2, 'run');
     const det = await call('detect', { target });

@@ -1,8 +1,8 @@
-// Injected into the official website only. Runs in the page's own context so
-// requests carry the page's login; only results (never the login token) are
-// passed to the native side.
+// Injected into the official website (https://susuantoken.com) only. Runs in
+// the page's own context so requests carry the page's login; only results
+// (never the login token) are passed to the native side.
 (function () {
-  var ORIGIN = 'https://api.soloapi.cc';
+  var ORIGIN = 'https://susuantoken.com';
   if (location.origin !== ORIGIN || window.__susuan) return;
 
   function post(msg) {
@@ -25,14 +25,63 @@
   setInterval(report, 700);
   document.addEventListener('DOMContentLoaded', report);
 
-  async function api(path, opts) {
+  var refreshing = null;
+  function tryRefresh(staleToken) {
+    if (refreshing) return refreshing;
+    refreshing = (async function () {
+      try {
+        await new Promise(function (res) { setTimeout(res, 800); });
+        var cur = token();
+        if (cur && cur !== staleToken) return true;
+        var rt = localStorage.getItem('refresh_token');
+        if (!rt) return false;
+        var r = await fetch('/api/v1/auth/refresh', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ refresh_token: rt }),
+          credentials: 'same-origin'
+        });
+        if (!r.ok) return false;
+        var j = await r.json();
+        var d = j && j.data;
+        if (!d || !d.access_token) return false;
+        localStorage.setItem('auth_token', d.access_token);
+        if (d.refresh_token) localStorage.setItem('refresh_token', d.refresh_token);
+        if (d.expires_at) localStorage.setItem('token_expires_at', String(d.expires_at));
+        return true;
+      } catch (e) {
+        return false;
+      } finally {
+        refreshing = null;
+      }
+    })();
+    return refreshing;
+  }
+
+  function expireSession() {
+    ['auth_token', 'refresh_token', 'token_expires_at'].forEach(function (k) { localStorage.removeItem(k); });
+    last = null;
+    report();
+  }
+
+  async function apiRaw(fullPath, opts, allowRetry) {
     opts = opts || {};
-    var headers = Object.assign({ 'Authorization': 'Bearer ' + token(), 'Content-Type': 'application/json' }, opts.headers || {});
-    var r = await fetch('/api/v1' + path, Object.assign({}, opts, { headers: headers, credentials: 'same-origin' }));
+    var usedToken = token();
+    var headers = Object.assign({ 'Authorization': 'Bearer ' + usedToken, 'Content-Type': 'application/json' }, opts.headers || {});
+    var r = await fetch(fullPath, Object.assign({}, opts, { headers: headers, credentials: 'same-origin' }));
+    if (r.status === 401 && allowRetry !== false) {
+      if (await tryRefresh(usedToken)) return apiRaw(fullPath, opts, false);
+      expireSession();
+    }
+    return r;
+  }
+
+  async function api(path, opts) {
+    var r = await apiRaw('/api/v1' + path, opts, true);
     var text = await r.text();
     var j = null;
     try { j = JSON.parse(text); } catch (e) {}
-    if (r.status === 401) throw new Error('登录已过期，请重新登录速算通');
+    if (r.status === 401) throw new Error('登录已过期，请点上方「登录 / 注册」重新登录');
     if (!j) throw new Error('服务器返回异常（HTTP ' + r.status + '）');
     if (!r.ok || (j.code !== undefined && j.code !== 0)) throw new Error(j.message || ('请求失败（HTTP ' + r.status + '）'));
     return { status: r.status, data: j.data };
@@ -45,12 +94,12 @@
 
   async function catalog() {
     // Prefer the dedicated user-scoped catalog; only a missing endpoint falls back.
-    var r = await fetch('/api/v1/connect/catalog', { headers: { 'Authorization': 'Bearer ' + token() } });
+    var r = await apiRaw('/api/v1/connect/catalog', {}, true);
     if (r.status !== 404) {
       var text = await r.text();
       var j = null;
       try { j = JSON.parse(text); } catch (e) {}
-      if (r.status === 401) throw new Error('登录已过期，请重新登录速算通');
+      if (r.status === 401) throw new Error('登录已过期，请点上方「登录 / 注册」重新登录');
       if (!r.ok || !j || (j.code !== undefined && j.code !== 0) || !j.data) {
         throw new Error((j && j.message) || '读取分组目录失败，请稍后重试');
       }
@@ -134,22 +183,48 @@
 
   async function test(args) {
     var started = Date.now();
+    var cleanModel = String(args.model || '').replace(/\[1m\]$/i, '');
     var r = args.protocol === 'messages'
       ? await fetch('/v1/messages', {
           method: 'POST',
-          headers: { 'Authorization': 'Bearer ' + args.key, 'Content-Type': 'application/json', 'anthropic-version': '2023-06-01' },
-          body: JSON.stringify({ model: args.model, max_tokens: 16, messages: [{ role: 'user', content: 'Reply with exactly: OK' }] })
+          headers: {
+            'Authorization': 'Bearer ' + args.key,
+            'x-api-key': args.key,
+            'Content-Type': 'application/json',
+            'anthropic-version': '2023-06-01'
+          },
+          body: JSON.stringify({ model: cleanModel, max_tokens: 16, messages: [{ role: 'user', content: 'Reply only OK.' }] })
         })
       : await fetch('/v1/responses', {
           method: 'POST',
           headers: { 'Authorization': 'Bearer ' + args.key, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ model: args.model, input: 'Reply with exactly: OK', max_output_tokens: 16, store: false })
+          body: JSON.stringify({
+            model: cleanModel,
+            input: [{ role: 'user', content: [{ type: 'input_text', text: 'Reply only OK.' }] }],
+            stream: true,
+            store: false
+          })
         });
-    var text = await r.text();
     if (!r.ok) {
+      var text = await r.text();
+      if (r.status === 401) throw new Error('密钥已失效，请重新点击一键配置');
+      if (r.status === 402) throw new Error('账号余额或套餐额度不足，请先点上方「充值」后再试');
+      if (r.status === 403) throw new Error('该分组没有此软件需要的协议或模型权限，请换一个分组');
+      if (r.status === 429 || r.status >= 500) {
+        return { ms: Date.now() - started, warning: '线路当前较忙（HTTP ' + r.status + '），密钥已就绪，已继续写入配置' };
+      }
       var msg = text;
-      try { msg = JSON.parse(text).error.message || text; } catch (e) {}
-      throw new Error('线路测试失败（HTTP ' + r.status + '）：' + String(msg).slice(0, 200));
+      try { msg = (JSON.parse(text).error && JSON.parse(text).error.message) || text; } catch (e) {}
+      throw new Error('线路测试未通过（HTTP ' + r.status + '）：' + String(msg).slice(0, 180));
+    }
+    if (r.body && r.body.getReader) {
+      try {
+        var reader = r.body.getReader();
+        await reader.read();
+        await reader.cancel();
+      } catch (e) {}
+    } else {
+      await r.text();
     }
     return { ms: Date.now() - started };
   }
