@@ -4,8 +4,8 @@
 
 单个 exe，无需安装，不常驻后台，不要管理员权限。
 
-- **两台电脑交接、待测清单与双向通讯约定：** [HANDOFF.md](HANDOFF.md)
-- **当前测试候选下载：** [`v1.0.0-rc.1` · `SusuanToken-Connect.exe`](https://github.com/ChengFlow798/susuantoken-connect-lite/releases/tag/v1.0.0-rc.1)（SHA256：`bbad061aabb39c8f6812f62b0a799483fc7f9937647c0c355e54e111adf722aa`）
+- **两台电脑交接、测试机分步执行手册与双向通讯约定：** [HANDOFF.md](HANDOFF.md)
+- **当前测试候选下载：** [`v1.0.1-rc.1` · `SusuanToken-Connect.exe`](https://github.com/ChengFlow798/susuantoken-connect-lite/releases/tag/v1.0.1-rc.1)（源码提交 `3500690637d6c85138737dee71acc8ebf0926f42`，`1,435,136` 字节，SHA256：`667cfadaaf0cf469e3ab1a495f4b8db927f777b59f8e0e59b560b356e87e9c6c`）
 
 ## 用户流程
 
@@ -18,7 +18,7 @@
 ## 工作原理与安全
 
 - **登录凭证不离开官网页面**：官网登录页在工具内置的浏览器窗口（WebView2）里打开。分组、密钥、模型等请求都在官网页面内用页面自己的登录发出，原生层只拿到所选分组的 API Key，不读取、不保存账号登录凭证。
-- 原生层只接受 `https://api.soloapi.cc` 页面发来的消息；本地界面只接受内置页面的消息。
+- 原生层只接受官网 `https://susuantoken.com` 页面发来的消息；本地界面只接受内置页面的消息；写入客户端的网关地址保持 `https://api.soloapi.cc`。
 - 密钥复用已有同名 Key（`LoongPort/a<账号>/<平台>/<分组>`，与旧版助手一致），没有时带 `Idempotency-Key` 新建，**从不删除 Key**。
 - 写配置前把目标文件备份到 `%LOCALAPPDATA%\SusuanTokenConnect\backups\<软件>\<时间>\`；写入失败自动还原；写入用临时文件 + 原子替换，并拒绝符号链接。
 - 只有在弹窗确认后才关闭 Codex / Claude 桌面版（先正常关闭，8 秒后仍在才强制结束）。
