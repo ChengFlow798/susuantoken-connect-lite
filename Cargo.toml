@@ -2,7 +2,7 @@
 name = "susuan-connect"
 version = "1.0.0"
 edition = "2024"
-description = "速算通 一键接入"
+description = "Susuan Token one-click connector"
 license = "MIT"
 publish = false
 
@@ -26,11 +26,15 @@ sha2 = "0.11.2"
 sysinfo = "0.40.4"
 tao = "0.38.0"
 toml_edit = "0.25.21"
-windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_System_Com_Urlmon", "Win32_UI_WindowsAndMessaging", "Win32_System_Threading"] }
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_System_Com_Urlmon", "Win32_UI_WindowsAndMessaging", "Win32_System_Threading", "Win32_System_LibraryLoader"] }
 wry = "0.58.2"
 
 [build-dependencies]
 winresource = "0.1"
+
+# Delay-load WebView2Loader.dll so the portable exe runs as a single file.
+[patch.crates-io]
+webview2-com-sys = { path = "vendor/webview2-com-sys" }
 
 [profile.release]
 opt-level = "s"

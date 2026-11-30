@@ -4,6 +4,7 @@
 mod backup;
 mod claude;
 mod codex;
+mod loader;
 mod models;
 mod procs;
 mod update;
@@ -27,6 +28,7 @@ pub const SITE: &str = "https://api.soloapi.cc";
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 const UI_HTML: &str = include_str!("ui.html");
 const SITE_BRIDGE: &str = include_str!("site_bridge.js");
+const WEBVIEW_MISSING: &str = "这台电脑缺少 Microsoft Edge WebView2 运行时。\n请在浏览器打开 https://go.microsoft.com/fwlink/p/?LinkId=2124703 下载安装后，再运行本工具。";
 
 enum UserEvent {
     ToMain(String),
@@ -383,6 +385,9 @@ fn main_origin_ok(uri: &str) -> bool {
 
 fn main() {
     update::cleanup_old();
+    if let Err(e) = loader::preload() {
+        loader::fatal(&format!("启动组件加载失败：{e}"));
+    }
     let event_loop = EventLoopBuilder::<UserEvent>::with_user_event().build();
     let proxy = event_loop.create_proxy();
     let state: State = Arc::new(Mutex::new(Shared::default()));
@@ -428,7 +433,7 @@ fn main() {
         })
         .with_devtools(cfg!(debug_assertions))
         .build(&main_window)
-        .expect("webview");
+        .unwrap_or_else(|_| loader::fatal(WEBVIEW_MISSING));
 
     let (p2, s2) = (proxy.clone(), state.clone());
     let site_view = WebViewBuilder::new_with_web_context(&mut context)
@@ -441,7 +446,7 @@ fn main() {
         })
         .with_devtools(cfg!(debug_assertions))
         .build(&site_window)
-        .expect("webview");
+        .unwrap_or_else(|_| loader::fatal(WEBVIEW_MISSING));
 
     let views: (WebView, WebView, Window, Window) = (main_view, site_view, main_window, site_window);
     let state_loop = state.clone();
