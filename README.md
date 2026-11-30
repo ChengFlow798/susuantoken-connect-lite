@@ -4,6 +4,9 @@
 
 单个 exe，无需安装，不常驻后台，不要管理员权限。
 
+- **两台电脑交接、待测清单与双向通讯约定：** [HANDOFF.md](HANDOFF.md)
+- **当前测试候选下载：** [`v1.0.0-rc.1` · `SusuanToken-Connect.exe`](https://github.com/ChengFlow798/susuantoken-connect-lite/releases/tag/v1.0.0-rc.1)（SHA256：`bbad061aabb39c8f6812f62b0a799483fc7f9937647c0c355e54e111adf722aa`）
+
 ## 用户流程
 
 1. 官网下载 `SusuanToken-Connect.exe`，双击运行。没有代码签名证书时，Windows 可能提示「已保护你的电脑」，点「更多信息 → 仍要运行」。
