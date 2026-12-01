@@ -55,6 +55,14 @@ cargo test
 - 未做 Windows 代码签名。
 - 需要 WebView2（Windows 10/11 一般已自带）。
 
+### 推理强度回归验收（v1.0.2-rc.1）
+
+旧版在本机缺少 `models_cache.json` 时，为 `gpt-6.2-astra` 写入空的 `supported_reasoning_levels`，导致 Codex 中没有推理强度可选。候选版已更新模型目录生成逻辑，开发者可按以下步骤复验。
+
+1. 在没有 `models_cache.json` 的临时 Codex 配置目录中，重新导入含 `gpt-6.2-astra` 的分组，检查生成的 `susuan-model-catalog.json` 中该模型的档位和默认值。
+2. 打开 Codex，选择该模型，确认菜单与生成的目录一致。对照速算通实际支持的档位发起请求，记录所选值和接口结果。家族模板提供的候选值仍需由服务商能力或实测确认。
+3. 回归检查本机已有同名模型缓存，以及依赖模板的 `gpt-5` 模型。更多实现细节见 [开发交接说明](HANDOFF.md)。
+
 ## 许可
 
 本工具为 SoloAPI 自有代码；配置规则参考了 SoloAPI Connect（基于 MIT 许可的 cc-switch / LoongPort），见 `LICENSE-UPSTREAM-MIT.txt`。
