@@ -4,8 +4,8 @@
 
 单个 exe，无需安装，不常驻后台，不要管理员权限。
 
-- **两台电脑交接、测试机分步执行手册与双向通讯约定：** [HANDOFF.md](HANDOFF.md)
-- **当前测试候选下载：** [`v1.0.1-rc.1` · `SusuanToken-Connect.exe`](https://github.com/ChengFlow798/susuantoken-connect-lite/releases/tag/v1.0.1-rc.1)（源码提交 `3500690637d6c85138737dee71acc8ebf0926f42`，`1,435,136` 字节，SHA256：`667cfadaaf0cf469e3ab1a495f4b8db927f777b59f8e0e59b560b356e87e9c6c`）
+- **两台电脑交接、测试机分步执行手册与双向通讯约定：** [HANDOFF.md](HANDOFF.md)（⚠️ 测试机回传报告请 `git push` 到旧仓 `ChengFlow798/soloapi-connect` 的 `codex/test-pc-lite-*` 分支，不要只改本仓本地未推送文件）
+- **当前测试候选下载：** [`v1.0.2-rc.1` · `SusuanToken-Connect.exe`](https://github.com/ChengFlow798/susuantoken-connect-lite/releases/tag/v1.0.2-rc.1)（源码提交 `56e6d4eb40b8c89cc1b99be2e98a39e244419ade`，`1,451,520` 字节，SHA256：`958cc72ab39e5b54bc2e81e966fbd58b5c6b8c983d80060dbcaffd92d4051b57`）
 
 ## 用户流程
 
