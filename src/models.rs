@@ -235,8 +235,32 @@ fn group_score(target: Target, g: &RawGroup, models: &[String]) -> i32 {
     s
 }
 
+fn is_media_only_group_name(name: &str) -> bool {
+    let n = name.to_ascii_lowercase();
+    [
+        "image",
+        "生图",
+        "绘图",
+        "绘画",
+        "seedance",
+        "sora",
+        "video",
+        "视频",
+        "banana",
+        "flux",
+        "midjourney",
+        "tts",
+        "语音",
+        "whisper",
+        "embedding",
+    ]
+    .iter()
+    .any(|kw| n.contains(kw))
+}
+
 /// Groups usable for the target, best first. Groups whose model list is known
-/// but contains nothing usable by the target are dropped.
+/// but contains nothing usable by the target (or explicitly media-only groups
+/// when the legacy API omits model lists) are dropped.
 pub fn groups_for(target: Target, groups: &[RawGroup]) -> Vec<GroupView> {
     let mut rows: Vec<(i32, GroupView)> = groups
         .iter()
@@ -245,6 +269,9 @@ pub fn groups_for(target: Target, groups: &[RawGroup]) -> Vec<GroupView> {
             let models = models_for(target, g);
             let known = !g.models.is_empty();
             if known && models.is_empty() {
+                return None;
+            }
+            if !known && is_media_only_group_name(&g.name) {
                 return None;
             }
             if target == Target::ClaudeDesktop && !known {
@@ -370,5 +397,18 @@ mod tests {
             .collect();
         let (o, s, h) = claude_roles(&models, "claude-opus-5");
         assert_eq!((o.as_str(), s.as_str(), h.as_str()), ("claude-opus-5", "claude-sonnet-4-6", "claude-haiku-4-5"));
+    }
+
+    #[test]
+    fn legacy_unknown_media_groups_are_excluded_from_text_targets() {
+        let groups = vec![
+            g(1, "⭐GPT-企业级pro⭐【推荐】", "openai", &[]),
+            g(2, "GPT Image 1.5 生图", "openai", &[]),
+            g(3, "Seedance 视频组", "composite", &[]),
+            g(4, "Nano Banana 生图组", "openai", &[]),
+        ];
+        let rows = groups_for(Target::Codex, &groups);
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].id, 1);
     }
 }

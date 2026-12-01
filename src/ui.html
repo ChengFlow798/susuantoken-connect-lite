@@ -212,6 +212,7 @@ function onGroupChange() {
   const parts = [];
   if (g.rate) parts.push('倍率 ' + g.rate + 'x');
   if (g.models.length) parts.push(g.models.length + ' 个可用模型');
+  else parts.push('点击一键配置时自动读取可用模型');
   $('groupInfo').textContent = parts.join(' · ');
   $('model').innerHTML = '<option value="">自动选择推荐模型' + (g.recommendedModel ? '（' + esc(g.recommendedModel) + '）' : '') + '</option>' +
     g.models.map((m) => '<option value="' + esc(m) + '">' + esc(m) + '</option>').join('');
@@ -311,7 +312,7 @@ async function configure() {
       ? '打开 Codex 后即可使用速算通模型，默认模型 <b>' + esc(pick.model) + '</b>，可在模型菜单里切换。'
       : target === 'claude-code'
         ? '请<b>重新打开</b> Claude Code（新开一个终端输入 claude）。默认模型 <b>' + esc(pick.model) + '</b>。 <button class="link" id="openCC">现在打开</button>'
-        : 'Claude 桌面版已切换到速算通，默认模型 <b>' + esc(pick.model) + '</b>。';
+        : 'Claude 桌面版已接入速算通（已导入 ' + pick.models.length + ' 个模型，推荐 <b>' + esc(pick.model) + '</b>，可在对话模型菜单中切换）。';
     result('ok', tip + '<div class="muted" style="margin-top:4px">原配置已备份，可随时点下方「恢复原配置」。</div>');
     const cc = $('openCC'); if (cc) cc.onclick = () => call('open_claude_code');
     detect();
